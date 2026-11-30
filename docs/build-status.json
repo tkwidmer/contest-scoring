@@ -593,6 +593,12 @@
               "title": "Real contest fixtures: IMsBB and IMsL 2024 responses through the engine (the spreadsheets had 4 scoring errors; both winners unchanged)",
               "status": "done",
               "doc": "design/02-scoring-engine.md"
+            },
+            {
+              "id": "P4.1.15",
+              "title": "Whole-point rounding per contest: recused judges' averages and percent deductions round half up to whole points",
+              "status": "done",
+              "doc": "design/02-scoring-engine.md"
             }
           ]
         },

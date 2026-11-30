@@ -19,7 +19,7 @@ type Step = { step_no: number; category_ids: string[]; all_judges: boolean }
 type Contest = {
   id: string; name: string; logo_path: string | null; org_id: string; status: string; aggregation: string; threshold_pct: number | null
   anonymize_comments: boolean; event_id: string; events: { name: string } | null
-  finalist_count: number | null; prelim_aggregation: string; prelim_carries: boolean; report_as: string; threshold_single_only: boolean
+  finalist_count: number | null; prelim_aggregation: string; prelim_carries: boolean; report_as: string; threshold_single_only: boolean; whole_points: boolean
 }
 
 const num = (s: string) => (s.trim() === '' ? null : Number(s))
@@ -39,7 +39,7 @@ export function ContestSetup() {
   const load = useCallback(async () => {
     const [c, cats, st] = await Promise.all([
       supabase.from('contests')
-        .select('id, name, logo_path, status, org_id, aggregation, threshold_pct, anonymize_comments, event_id, events(name), finalist_count, prelim_aggregation, prelim_carries, report_as, threshold_single_only')
+        .select('id, name, logo_path, status, org_id, aggregation, threshold_pct, anonymize_comments, event_id, events(name), finalist_count, prelim_aggregation, prelim_carries, report_as, threshold_single_only, whole_points')
         .eq('id', contestId).maybeSingle(),
       supabase.from('categories')
         .select('id, name, sort, drop_rank, round, scored_by, guest_average, deductions, components(id, name, description, min_points, max_points, step, sort)')
@@ -70,7 +70,7 @@ export function ContestSetup() {
   const dropOrder = [...categories].sort((a, b) => (a.drop_rank ?? Infinity) - (b.drop_rank ?? Infinity))
   const catName = new Map(categories.map(c => [c.id, c.name]))
 
-  const updateContest = (patch: Partial<Pick<Contest, 'name' | 'aggregation' | 'threshold_pct' | 'anonymize_comments' | 'finalist_count' | 'prelim_aggregation' | 'prelim_carries' | 'report_as' | 'threshold_single_only'>>) =>
+  const updateContest = (patch: Partial<Pick<Contest, 'name' | 'aggregation' | 'threshold_pct' | 'anonymize_comments' | 'finalist_count' | 'prelim_aggregation' | 'prelim_carries' | 'report_as' | 'threshold_single_only' | 'whole_points'>>) =>
     run(supabase.from('contests').update(patch).eq('id', contest.id))
   const updateCategory = (id: string, patch: Partial<Pick<Category, 'name' | 'round' | 'scored_by' | 'guest_average' | 'deductions'>>) => run(supabase.from('categories').update(patch).eq('id', id))
   const updateComponent = (id: string, patch: Partial<Component>) => run(supabase.from('components').update(patch).eq('id', id))
@@ -187,6 +187,12 @@ export function ContestSetup() {
                 <option value="total">Sum of the counted judges</option>
                 <option value="average">Average of the counted judges (e.g. out of 500)</option>
               </select>
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={contest.whole_points} disabled={locked}
+                  onChange={e => updateContest({ whole_points: e.target.checked })} />
+                Round to whole points
+              </label>
+              <p className="text-xs text-muted">A recused judge's average and percent deductions round half up (68.5 → 69) instead of keeping two decimals.</p>
             </div>
             <label className="flex items-center gap-2 self-center">
               <input type="checkbox" checked={rounds} disabled={locked}

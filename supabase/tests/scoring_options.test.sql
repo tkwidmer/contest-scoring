@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(20);
+select plan(25);
 
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'alice@test.dev'),
@@ -12,8 +12,8 @@ select set_config('request.jwt.claims', '{"sub":"11111111-1111-1111-1111-1111111
 select set_config('test.org', public.create_org('IMsLBB')::text, true);
 insert into public.events (org_id, name) values (current_setting('test.org')::uuid, 'IMsL 2027');
 reset role; update public.events set approved_at = now() where approved_at is null; set local role authenticated; -- event fee paid
-insert into public.contests (event_id, name, report_as, threshold_pct, threshold_single_only)
-  select id, 'IMsL', 'average', 80, true from public.events;
+insert into public.contests (event_id, name, report_as, threshold_pct, threshold_single_only, whole_points)
+  select id, 'IMsL', 'average', 80, true, true from public.events;
 insert into public.contests (event_id, name) select id, 'IMsBB' from public.events;
 select set_config('test.c', (select id::text from public.contests where name = 'IMsL'), true);
 select set_config('test.event', (select id::text from public.events), true);
@@ -86,7 +86,16 @@ select throws_ok($$ insert into public.penalties (contestant_id, category_id, ti
 select set_config('request.jwt.claims', '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}', true);
 select throws_ok($$ update public.contests set report_as = 'total' where name = 'IMsL' $$, 'P0001', 'Scoring rules are locked once scoring starts',
   'report scale locks with the rules');
+select throws_ok($$ update public.contests set whole_points = false where name = 'IMsL' $$, 'P0001', 'Scoring rules are locked once scoring starts',
+  'whole-point rounding locks with the rules');
+select lives_ok($$ update public.contests set whole_points = true where name = 'IMsBB' $$, 'producer sets whole-point rounding on a draft contest');
+select is((select whole_points from public.contests where name = 'IMsBB'), true, 'and it is saved');
+select set_config('request.jwt.claims', '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}', true);
+update public.contests set whole_points = false where name = 'IMsBB';
+select set_config('request.jwt.claims', '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}', true);
+select is((select whole_points from public.contests where name = 'IMsBB'), true, 'outsiders cannot change it');
 select set_config('test.copy', public.clone_contest(current_setting('test.c')::uuid, current_setting('test.event')::uuid, 'IMsL copy')::text, true);
+select is((select whole_points from public.contests where id = current_setting('test.copy')::uuid), true, 'clone keeps whole-point rounding');
 select results_eq($$ select c.report_as, c.threshold_single_only,
                             (select array_agg(scored_by || ':' || guest_average || ':' || jsonb_array_length(deductions) order by sort) from public.categories where contest_id = c.id)
                      from public.contests c where c.id = current_setting('test.copy')::uuid $$,

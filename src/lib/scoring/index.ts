@@ -28,6 +28,7 @@ export type ScoringInput = {
   aggregation: Aggregation
   thresholdPct: number | null
   thresholdSingleOnly?: boolean // the minimum applies only when there is a single contestant
+  wholePoints?: boolean // averages the engine works out (a recused judge's slot, the cross-panel average) and percent deductions round to whole points
   reportAs?: 'total' | 'average' // average: each category is the average of its counted judges
   categories: Category[]
   tiebreakSteps: TiebreakStep[]
@@ -131,7 +132,10 @@ export function computeResults(input: ScoringInput): Result {
 
   const score = new Map(input.scores.map(s => [`${s.judgeId ?? PRODUCER}|${s.contestantId}|${s.componentId}`, toH(s.value)]))
   const recused = new Set(input.recusals.map(r => `${r.judgeId}|${r.contestantId}`))
-  const mean = (xs: number[]) => Math.round(sum(xs) / xs.length) // ponytail: half-up only for non-negative scores
+  // Derived values round to hundredths, or to whole points (100 hundredths) with wholePoints.
+  const unitH = input.wholePoints ? 100 : 1
+  const roundTo = (x: number, unit: number) => Math.round(x / unit) * unit // ponytail: half-up only for non-negative scores
+  const mean = (xs: number[]) => roundTo(sum(xs) / xs.length, unitH)
 
   const rows: Row[] = input.contestants.filter(c => !c.withdrawn).map(({ id: cid }) => {
     // values[judge][component] for one panel, recusals backfilled by the mean of that panel's other judges (A1, A2)
@@ -189,7 +193,7 @@ export function computeResults(input: ScoringInput): Result {
       for (const p of myPenalties.filter(p => p.categoryId === c.id)) {
         const d = c.deductions?.[p.tier]
         if (!d) continue
-        const off = (x: number) => (d.percent != null ? Math.round((x * d.percent) / 100) : toU(toH(d.points ?? 0)))
+        const off = (x: number) => (d.percent != null ? roundTo((x * d.percent) / 100, unitH * U) : toU(toH(d.points ?? 0)))
         const amount = Math.min(v, off(v))
         deductions.push({ categoryId: c.id, label: d.label, amountU: amount })
         v -= amount
