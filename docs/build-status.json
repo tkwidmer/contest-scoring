@@ -563,6 +563,18 @@
               "title": "Publish prelim placings for two-round contests",
               "status": "done",
               "doc": "design/06-roadmap.md"
+            },
+            {
+              "id": "P4.1.10",
+              "title": "Venue rehearsal as an e2e test: a judge's score survives the Wi-Fi dropping and the phone dying offline, then saves",
+              "status": "done",
+              "doc": "design/06-roadmap.md"
+            },
+            {
+              "id": "P4.1.11",
+              "title": "A crash shows a Reload screen (scores already typed are kept on the device) instead of a blank page",
+              "status": "done",
+              "doc": "design/05-architecture.md"
             }
           ]
         },

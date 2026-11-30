@@ -116,3 +116,43 @@ test('comment, approve, publish, public page', async ({ browser }) => {
   await producer.getByRole('button', { name: 'Reopen scoring' }).click()
   await expect(producer.getByRole('button', { name: 'Finalize results' })).toBeVisible()
 })
+
+// Venue Wi-Fi drops mid-entry (design doc 06, risk 1): the score waits on the phone, survives the phone dying while
+// offline, and saves once the connection is back. Ends with the seed's value saved again.
+test('judge sheet keeps scores through a dropped connection', async ({ browser }) => {
+  const SHEET = `/judge/${CONTEST.split('/').pop()}`
+  const content = (p: Page) => p.getByRole('textbox', { name: 'Content' })
+  const saveState = (p: Page) => p.getByRole('status')
+  const phone = await browser.newContext()
+  let judge = await phone.newPage()
+  await signIn(judge, 'judge1@test.dev', 'Judging')
+  await judge.goto(SHEET)
+  const original = await content(judge).inputValue()
+
+  // Offline, then the phone dies. Only what's in its storage survives: closing the whole context (not just the page)
+  // while still offline guarantees the old page can't send anything once the network is back.
+  await phone.setOffline(true)
+  await content(judge).fill('9.5')
+  await content(judge).press('Tab')
+  await expect(saveState(judge)).toHaveText(/^Offline: your scores are kept on this phone/)
+  const storage = await phone.storageState()
+  await phone.close()
+
+  // Back online, the sheet sends what was left on the phone; a reload shows it came back from the server.
+  const rebooted = await browser.newContext({ storageState: storage })
+  judge = await rebooted.newPage()
+  await judge.goto(SHEET)
+  await expect(saveState(judge)).toHaveText('All saved')
+  await judge.reload()
+  await expect(content(judge)).toHaveValue('9.5')
+
+  // Drops and returns without leaving the page.
+  await rebooted.setOffline(true)
+  await content(judge).fill(original)
+  await content(judge).press('Tab')
+  await expect(saveState(judge)).toHaveText(/^Offline/)
+  await rebooted.setOffline(false)
+  await expect(saveState(judge)).toHaveText('All saved')
+  await judge.reload()
+  await expect(content(judge)).toHaveValue(original)
+})
