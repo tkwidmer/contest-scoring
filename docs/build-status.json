@@ -587,6 +587,12 @@
               "title": "Security headers: Content-Security-Policy (no outside scripts but Google sign-in, no framing) and nosniff",
               "status": "done",
               "doc": "design/05-architecture.md"
+            },
+            {
+              "id": "P4.1.14",
+              "title": "Real rubric fixture: IMsBB 2024's responses through the engine (the spreadsheet had 3 errors; the winner is unchanged)",
+              "status": "done",
+              "doc": "design/02-scoring-engine.md"
             }
           ]
         },
