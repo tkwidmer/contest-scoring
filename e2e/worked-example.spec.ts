@@ -156,3 +156,50 @@ test('judge sheet keeps scores through a dropped connection', async ({ browser }
   await judge.reload()
   await expect(content(judge)).toHaveValue(original)
 })
+
+// P2 from the producer's side: a contest copied from the worked example, a judge invited by email, and the judge's
+// first sign-in claiming the seat, scoring and submitting. It runs in the seed's rehearsal event (dated today, so
+// scoring can start). A scored contest can't go back to draft or be deleted, so each run leaves one there; db:reset clears them.
+test('producer invites a judge, who signs in, scores and submits', async ({ browser }) => {
+  const stamp = Date.now()
+  const email = `judge-${stamp}@test.dev`
+  const name = `Invite test ${stamp}`
+  const producer = await (await browser.newContext()).newPage()
+  producer.on('dialog', d => d.accept())
+  await signIn(producer)
+  await producer.goto('/e/00000000-0000-0000-0000-0000000000e2')
+  await producer.getByLabel('New contest (title)').fill(name)
+  await producer.getByLabel('Scoresheet').selectOption({ label: 'Mr Great Lakes Leather (GLL Weekend 2027)' })
+  await producer.getByRole('button', { name: 'Add contest' }).click()
+  await producer.waitForURL(/\/c\/[^/]+\/setup$/)
+  const contest = producer.url().replace(/\/setup$/, '')
+
+  await producer.goto(`${contest}/people`)
+  await producer.getByLabel('Name', { exact: true }).fill('Invited contestant')
+  await producer.getByRole('button', { name: 'Add contestant' }).click()
+  await producer.getByLabel('Judge name').fill('Invited judge')
+  await producer.getByLabel('Email (to score on their phone)').fill(email)
+  await producer.getByRole('button', { name: 'Add judge' }).click()
+  await expect(producer.getByText('not signed in yet')).toBeVisible()
+  await producer.goto(`${contest}/setup`)
+  await producer.getByRole('button', { name: 'Start scoring' }).click()
+  await expect(producer.getByRole('button', { name: 'Back to draft' })).toBeVisible()
+
+  const judge = await (await browser.newContext()).newPage()
+  judge.on('dialog', d => d.accept())
+  await signIn(judge, email, 'Judging')
+  await judge.getByRole('link', { name: new RegExp(name) }).click()
+  await expect(judge.getByText('Judging as Invited judge')).toBeVisible()
+  for (const component of ['Content', 'Delivery']) {
+    await judge.getByRole('textbox', { name: component }).fill('9')
+    await judge.getByRole('textbox', { name: component }).press('Tab')
+  }
+  await expect(judge.getByRole('status')).toHaveText('All saved')
+  await judge.getByRole('button', { name: 'Submit Speech' }).first().click() // the sheet's own button; the other submits all finished sheets
+  await expect(judge.getByText('🔒 Submitted')).toBeVisible()
+
+  await producer.goto(`${contest}/people`)
+  await expect(producer.getByText('✓ signed in')).toBeVisible()
+  await producer.goto(`${contest}/scores`)
+  await expect(producer.getByText('🔒 Submitted')).toBeVisible()
+})

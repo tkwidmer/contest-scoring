@@ -16,6 +16,9 @@ values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000
 
 insert into public.events (id, org_id, name, starts_on, venue, approved_at)
 values ('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000000a1', 'GLL Weekend 2027', '2027-05-21', 'Hotel Ballroom', now());
+-- Dated today so its contests can always start scoring (approval covers two weeks either side); the e2e invite test uses it.
+insert into public.events (id, org_id, name, starts_on, venue, approved_at)
+values ('00000000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-0000000000a1', 'GLL Rehearsal', current_date, 'Hotel Ballroom', now());
 
 insert into public.contests (id, event_id, name, aggregation, threshold_pct)
 values ('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000e1', 'Mr Great Lakes Leather', 'drop_high_low', 70);

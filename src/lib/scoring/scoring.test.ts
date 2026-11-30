@@ -523,3 +523,112 @@ describe('generateTiebreakSteps', () => {
     expect(generateTiebreakSteps([{ id: 'A', dropRank: 1 }])).toEqual([])
   })
 })
+
+// A real contest: IMsBB 2024's judge responses (names replaced by letters). Each IMsBB component is its own category, so
+// the olympic drop is per component as on the original sheet; the five IMsL judges score a cross-panel interview; the
+// community vote is producer-entered; going over 90 seconds takes 10% off the olympic Speech score.
+// Expected values were computed independently from the raw responses. B and D match the original spreadsheet exactly.
+// A and C don't, because the spreadsheet had three errors:
+//  - A and C: an IMsL judge's interview score was submitted twice and the pivot summed it (A 59 -> 118, C 43 -> 86),
+//    worth +16 (A) and +12 (C). Here a judge has one score per component.
+//  - A: the recused judge's slot was typed in by hand, with 67 for Public Image (mean 68.5) and 40 for Stand Time (40.5).
+//    Here it is the exact mean of the other judges.
+//  - C: the overage formula read Pop Question's olympic score (67) instead of Speech (187), deducting 7 instead of 18.7.
+// The title and placings don't change: D wins with 87.73%, the only contestant over 80%.
+describe('IMsBB 2024 (real responses)', () => {
+  const _ = null
+  const imsbb2024: Spec = {
+    judges: 5, guests: 5, aggregation: 'drop_high_low', thresholdPct: 80,
+    categories: {
+      Interview: { P: 100 }, Pop: { Q: 25 }, Image: { I: 100 }, Speech: { S: 100 }, Teaching: { T: 75 },
+      StandTime: { ST: 50 }, TechBoot: { TB: 50 }, CrossInterview: { X: 100 }, Vote: { V: 50 },
+    },
+    catOptions: {
+      Speech: { deductions: [{ label: 'Over 90 seconds', percent: 10 }] },
+      CrossInterview: { scoredBy: 'cross_panel' },
+      Vote: { scoredBy: 'producer' },
+    },
+    recusals: [[2, 'A']],
+    scores: {
+      A: {
+        P: [60, _, 48, 65, 70], Q: [15, _, 22, 23, 20], I: [72, _, 57, 70, 75], S: [77, _, 60, 80, 75],
+        T: [71, _, 55, 65, 60], ST: [35, _, 42, 45, 40], TB: [12, _, 25, 30, 25], X: [_, _, _, _, _, 45, 30, 59, 75, 50],
+      },
+      B: {
+        P: [88, 75, 65, 80, 87], Q: [21, 15, 18, 18, 24], I: [90, 80, 76, 85, 92], S: [74, 50, 65, 80, 82],
+        T: [60, 60, 50, 70, 75], ST: [41, 35, 43, 42, 48], TB: [35, 37, 33, 35, 40], X: [_, _, _, _, _, 70, 75, 86, 94, 80],
+      },
+      C: {
+        P: [53, 45, 18, 50, 79], Q: [23, 15, 20, 24, 25], I: [27, 32, 12, 60, 85], S: [67, 32, 50, 70, 80],
+        T: [67, 60, 65, 70, 65], ST: [40, 35, 43, 44, 42], TB: [22, 30, 35, 35, 30], X: [_, _, _, _, _, 55, 50, 43, 20, 45],
+      },
+      D: {
+        P: [96, 90, 90, 95, 90], Q: [21, 20, 18, 24, 25], I: [93, 80, 70, 90, 97], S: [83, 95, 85, 90, 95],
+        T: [73, 68, 55, 75, 74], ST: [41, 35, 41, 45, 48], TB: [42, 42, 46, 45, 45], X: [_, _, _, _, _, 85, 95, 87, 95, 95],
+      },
+    },
+    producer: { A: { V: 6 }, B: { V: 0 }, C: { V: 18 }, D: { V: 26 } },
+    penalties: [['C', 'Speech', 0], ['D', 'Speech', 0]],
+  }
+
+  it('reproduces the results, corrected', () => {
+    const r = computeResults(build(imsbb2024))
+    expect(r.maxPossible).toBe(1850) // 3 IMsBB judges x 500 + 3 IMsL judges x 100 + 50 vote
+    expect(totalOf(r)).toEqual({ A: 1226.5, B: 1437, C: 1075.3, D: 1623 })
+    expect(rankOf(r)).toEqual({ D: 1, B: 2, A: 3, C: 4 })
+    expect(r.winner).toEqual({ kind: 'decided', contestantId: 'D' })
+    expect(r.warnings).toEqual([])
+  })
+
+  it('per-category totals for the contestants the spreadsheet got wrong', () => {
+    const r = computeResults(build(imsbb2024))
+    const cats = (id: string) => r.standings.find(s => s.contestantId === id)!.categoryTotals
+    expect(cats('A')).toEqual({ Interview: 185.75, Pop: 62, Image: 210.5, Speech: 225, Teaching: 187.75, StandTime: 122.5, TechBoot: 73, CrossInterview: 154, Vote: 6 })
+    expect(cats('C').CrossInterview).toBe(138)
+    expect(cats('C').Speech).toBe(168.3) // 187 - 10%
+  })
+})
+
+// IMsL 2024, the same weekend with the roles swapped: the IMsL panel scores seven components and the five IMsBB judges
+// score a cross-panel interview. A matches the original spreadsheet exactly. B is 1627, not 1628, because:
+//  - the cross-panel high was =MAX(B36:B38), three of the five judges, so 92 was dropped instead of 93 (+1);
+//  - the recused judge's slot was typed in rounded to whole points (94.75 -> 95, ...), here it's the exact mean (-0.5);
+//  - the overage deduction was rounded, 25.5 -> 26 (+0.5 the other way).
+// The winner doesn't change: B with 87.95%.
+describe('IMsL 2024 (real responses)', () => {
+  const _ = null
+  const imsl2024: Spec = {
+    judges: 5, guests: 5, aggregation: 'drop_high_low', thresholdPct: 80,
+    categories: {
+      Interview: { P: 100 }, Pop: { Q: 25 }, Image: { I: 100 }, Speech: { S: 100 }, Teaching: { T: 75 },
+      Demo: { D: 50 }, Fantasy: { F: 50 }, CrossInterview: { X: 100 }, Vote: { V: 50 },
+    },
+    catOptions: {
+      Speech: { deductions: [{ label: 'Over 90 seconds', percent: 10 }] },
+      CrossInterview: { scoredBy: 'cross_panel' },
+      Vote: { scoredBy: 'producer' },
+    },
+    recusals: [[1, 'B']],
+    scores: {
+      A: {
+        P: [20, 40, 60, 70, 70], Q: [20, 25, 20, 22, 23], I: [50, 30, 30, 75, 65], S: [35, 50, 60, 45, 55],
+        T: [60, 25, 45, 30, 65], D: [24, 20, 26, 30, 25], F: [30, 35, 30, 40, 37], X: [_, _, _, _, _, 55, 60, 35, 70, 80],
+      },
+      B: {
+        P: [_, 100, 89, 95, 95], Q: [_, 25, 22, 25, 24], I: [_, 90, 95, 90, 80], S: [_, 80, 85, 90, 85],
+        T: [_, 65, 45, 70, 67], D: [_, 50, 45, 49, 45], F: [_, 45, 45, 48, 46], X: [_, _, _, _, _, 93, 85, 80, 90, 92],
+      },
+    },
+    producer: { A: { V: 18 }, B: { V: 32 } },
+    penalties: [['B', 'Speech', 0]],
+  }
+
+  it('reproduces the results, corrected', () => {
+    const r = computeResults(build(imsl2024))
+    expect(r.maxPossible).toBe(1850)
+    expect(totalOf(r)).toEqual({ A: 1045, B: 1627 })
+    expect(r.standings.find(s => s.contestantId === 'B')!.categoryTotals.CrossInterview).toBe(267)
+    expect(r.winner).toEqual({ kind: 'decided', contestantId: 'B' })
+    expect(r.warnings).toEqual([])
+  })
+})

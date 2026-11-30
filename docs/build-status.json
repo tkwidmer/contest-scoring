@@ -575,6 +575,24 @@
               "title": "A crash shows a Reload screen (scores already typed are kept on the device) instead of a blank page",
               "status": "done",
               "doc": "design/05-architecture.md"
+            },
+            {
+              "id": "P4.1.12",
+              "title": "E2e: a producer invites a judge by email; the judge's first sign-in claims the seat, scores and submits",
+              "status": "done",
+              "doc": "design/04-ux-flows.md"
+            },
+            {
+              "id": "P4.1.13",
+              "title": "Security headers: Content-Security-Policy (no outside scripts but Google sign-in, no framing) and nosniff",
+              "status": "done",
+              "doc": "design/05-architecture.md"
+            },
+            {
+              "id": "P4.1.14",
+              "title": "Real contest fixtures: IMsBB and IMsL 2024 responses through the engine (the spreadsheets had 4 scoring errors; both winners unchanged)",
+              "status": "done",
+              "doc": "design/02-scoring-engine.md"
             }
           ]
         },
