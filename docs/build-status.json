@@ -590,7 +590,7 @@
             },
             {
               "id": "P4.1.14",
-              "title": "Real rubric fixture: IMsBB 2024's responses through the engine (the spreadsheet had 3 errors; the winner is unchanged)",
+              "title": "Real contest fixtures: IMsBB and IMsL 2024 responses through the engine (the spreadsheets had 4 scoring errors; both winners unchanged)",
               "status": "done",
               "doc": "design/02-scoring-engine.md"
             }

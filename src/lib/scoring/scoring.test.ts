@@ -588,3 +588,47 @@ describe('IMsBB 2024 (real responses)', () => {
     expect(cats('C').Speech).toBe(168.3) // 187 - 10%
   })
 })
+
+// IMsL 2024, the same weekend with the roles swapped: the IMsL panel scores seven components and the five IMsBB judges
+// score a cross-panel interview. A matches the original spreadsheet exactly. B is 1627, not 1628, because:
+//  - the cross-panel high was =MAX(B36:B38), three of the five judges, so 92 was dropped instead of 93 (+1);
+//  - the recused judge's slot was typed in rounded to whole points (94.75 -> 95, ...), here it's the exact mean (-0.5);
+//  - the overage deduction was rounded, 25.5 -> 26 (+0.5 the other way).
+// The winner doesn't change: B with 87.95%.
+describe('IMsL 2024 (real responses)', () => {
+  const _ = null
+  const imsl2024: Spec = {
+    judges: 5, guests: 5, aggregation: 'drop_high_low', thresholdPct: 80,
+    categories: {
+      Interview: { P: 100 }, Pop: { Q: 25 }, Image: { I: 100 }, Speech: { S: 100 }, Teaching: { T: 75 },
+      Demo: { D: 50 }, Fantasy: { F: 50 }, CrossInterview: { X: 100 }, Vote: { V: 50 },
+    },
+    catOptions: {
+      Speech: { deductions: [{ label: 'Over 90 seconds', percent: 10 }] },
+      CrossInterview: { scoredBy: 'cross_panel' },
+      Vote: { scoredBy: 'producer' },
+    },
+    recusals: [[1, 'B']],
+    scores: {
+      A: {
+        P: [20, 40, 60, 70, 70], Q: [20, 25, 20, 22, 23], I: [50, 30, 30, 75, 65], S: [35, 50, 60, 45, 55],
+        T: [60, 25, 45, 30, 65], D: [24, 20, 26, 30, 25], F: [30, 35, 30, 40, 37], X: [_, _, _, _, _, 55, 60, 35, 70, 80],
+      },
+      B: {
+        P: [_, 100, 89, 95, 95], Q: [_, 25, 22, 25, 24], I: [_, 90, 95, 90, 80], S: [_, 80, 85, 90, 85],
+        T: [_, 65, 45, 70, 67], D: [_, 50, 45, 49, 45], F: [_, 45, 45, 48, 46], X: [_, _, _, _, _, 93, 85, 80, 90, 92],
+      },
+    },
+    producer: { A: { V: 18 }, B: { V: 32 } },
+    penalties: [['B', 'Speech', 0]],
+  }
+
+  it('reproduces the results, corrected', () => {
+    const r = computeResults(build(imsl2024))
+    expect(r.maxPossible).toBe(1850)
+    expect(totalOf(r)).toEqual({ A: 1045, B: 1627 })
+    expect(r.standings.find(s => s.contestantId === 'B')!.categoryTotals.CrossInterview).toBe(267)
+    expect(r.winner).toEqual({ kind: 'decided', contestantId: 'B' })
+    expect(r.warnings).toEqual([])
+  })
+})
