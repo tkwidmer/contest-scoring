@@ -15,7 +15,7 @@ type Contest = {
   aggregation: string; threshold_pct: number | null; manual_winner_contestant_id: string | null
   manual_winner_reason: string | null; final_result: Json | null; finalized_at: string | null
   finalist_count: number | null; prelim_aggregation: string; prelim_carries: boolean; finalists_confirmed_at: string | null
-  report_as: string; threshold_single_only: boolean
+  report_as: string; threshold_single_only: boolean; whole_points: boolean
 }
 type Named = { id: string; name: string }
 type Names = { contestants: Map<string, string>; judges: (Named & { guest: boolean; user_id?: string | null })[]; categories: (Named & { round: string; scored_by: string; guest_average: boolean })[] }
@@ -42,7 +42,7 @@ export function ContestStandings() {
 
   const load = useCallback(async () => {
     const [c, cats, cs, js, rs, sc, ts, pn, fr, sub] = await Promise.all([
-      supabase.from('contests').select('id, name, logo_path, status, event_id, events(name), aggregation, threshold_pct, manual_winner_contestant_id, manual_winner_reason, finalized_at, finalist_count, prelim_aggregation, prelim_carries, finalists_confirmed_at, report_as, threshold_single_only')
+      supabase.from('contests').select('id, name, logo_path, status, event_id, events(name), aggregation, threshold_pct, manual_winner_contestant_id, manual_winner_reason, finalized_at, finalist_count, prelim_aggregation, prelim_carries, finalists_confirmed_at, report_as, threshold_single_only, whole_points')
         .eq('id', contestId).maybeSingle(),
       supabase.from('categories').select('id, name, round, scored_by, guest_average, deductions, components(id, min_points, max_points, step)')
         .eq('contest_id', contestId).order('sort').order('sort', { referencedTable: 'components' }),
@@ -65,6 +65,7 @@ export function ContestStandings() {
       aggregation: c.data.aggregation as Aggregation,
       thresholdPct: c.data.threshold_pct,
       thresholdSingleOnly: c.data.threshold_single_only,
+      wholePoints: c.data.whole_points,
       reportAs: c.data.report_as as ScoringInput['reportAs'],
       penalties: (pn.data ?? []).map(p => ({ contestantId: p.contestant_id, categoryId: p.category_id, tier: p.tier })),
       categories: (cats.data ?? []).map(cat => ({

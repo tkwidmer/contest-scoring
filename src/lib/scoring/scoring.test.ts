@@ -7,6 +7,7 @@ type Spec = {
   guests?: number // cross-panel judges G1..Gn; their values follow the panel's in each score array
   reportAs?: 'total' | 'average'
   thresholdSingleOnly?: boolean
+  wholePoints?: boolean
   catOptions?: Record<string, Pick<Category, 'scoredBy' | 'guestAverage' | 'deductions'>>
   producer?: Record<string, Record<string, number>> // contestant -> component -> value, for producer-scored categories
   penalties?: [contestant: string, category: string, tier: number][]
@@ -32,6 +33,7 @@ function build(s: Spec): ScoringInput {
     aggregation: s.aggregation ?? 'sum',
     thresholdPct: s.thresholdPct ?? null,
     thresholdSingleOnly: s.thresholdSingleOnly,
+    wholePoints: s.wholePoints,
     reportAs: s.reportAs,
     categories: Object.entries(s.categories).map(([cat, comps]) => ({
       id: cat,
@@ -587,6 +589,17 @@ describe('IMsBB 2024 (real responses)', () => {
     expect(cats('C').CrossInterview).toBe(138)
     expect(cats('C').Speech).toBe(168.3) // 187 - 10%
   })
+
+  it('whole-point rounding: the recused slot and the deduction round half up, as the spreadsheet intended', () => {
+    const r = computeResults(build({ ...imsbb2024, wholePoints: true }))
+    const a = r.standings.find(s => s.contestantId === 'A')!
+    // J2's slot: 60.75 -> 61, 68.5 -> 69, 62.75 -> 63, 40.5 -> 41 (the spreadsheet typed 67 and 40)
+    expect(a.breakdown.Image!.find(b => b.judgeId === 'J2')).toEqual({ judgeId: 'J2', subtotal: 69, dropped: false, backfilled: true })
+    expect(a.categoryTotals).toMatchObject({ Interview: 186, Image: 211, Teaching: 188, StandTime: 123 })
+    expect(r.standings.find(s => s.contestantId === 'C')!.deductions).toEqual([{ categoryId: 'Speech', label: 'Over 90 seconds', amount: 19 }]) // 18.7
+    expect(totalOf(r)).toEqual({ A: 1228, B: 1437, C: 1075, D: 1623 })
+    expect(r.winner).toEqual({ kind: 'decided', contestantId: 'D' })
+  })
 })
 
 // IMsL 2024, the same weekend with the roles swapped: the IMsL panel scores seven components and the five IMsBB judges
@@ -630,5 +643,14 @@ describe('IMsL 2024 (real responses)', () => {
     expect(r.standings.find(s => s.contestantId === 'B')!.categoryTotals.CrossInterview).toBe(267)
     expect(r.winner).toEqual({ kind: 'decided', contestantId: 'B' })
     expect(r.warnings).toEqual([])
+  })
+
+  it('whole-point rounding matches the spreadsheet apart from its MAX range error', () => {
+    const r = computeResults(build({ ...imsl2024, wholePoints: true }))
+    const b = r.standings.find(s => s.contestantId === 'B')!
+    const panel = ['Interview', 'Pop', 'Image', 'Speech', 'Teaching', 'Demo', 'Fantasy'].map(c => b.categoryTotals[c]!)
+    expect(panel.reduce((x, y) => x + y) + 26).toBe(1354) // the spreadsheet's IMsL score, before the deduction
+    expect(b.deductions).toEqual([{ categoryId: 'Speech', label: 'Over 90 seconds', amount: 26 }]) // 25.5
+    expect(b.total).toBe(1627) // the spreadsheet's 1628 less the +1 from its MAX range
   })
 })
